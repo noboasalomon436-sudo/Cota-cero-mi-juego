@@ -74,9 +74,6 @@ jobs:
               }
             }
           }
-          dependencies {
-            implementation 'androidx.appcompat:appcompat:1.7.0'
-          }
           EOF
 
           cat << 'EOF' > android/app/src/main/AndroidManifest.xml
@@ -85,7 +82,7 @@ jobs:
             <uses-permission android:name="android.permission.RECORD_AUDIO" />
             <application
               android:label="Cota Cero"
-              android:theme="@style/Theme.AppCompat.NoActionBar">
+              android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
               <activity
                 android:name=".MainActivity"
                 android:exported="true"
@@ -102,6 +99,7 @@ jobs:
 
           cat << 'EOF' > android/app/src/main/java/com/cotacero/game/MainActivity.java
           package com.cotacero.game;
+          import android.app.Activity;
           import android.os.Bundle;
           import android.view.View;
           import android.webkit.PermissionRequest;
@@ -109,9 +107,8 @@ jobs:
           import android.webkit.WebSettings;
           import android.webkit.WebView;
           import android.webkit.WebViewClient;
-          import androidx.appcompat.app.AppCompatActivity;
 
-          public class MainActivity extends AppCompatActivity {
+          public class MainActivity extends Activity {
             @Override
             protected void onCreate(Bundle savedInstanceState) {
               super.onCreate(savedInstanceState);
@@ -144,9 +141,14 @@ jobs:
 
       - name: Bootstrap Gradle Wrapper & Build Debug APK
         run: |
+          set -o pipefail
           gradle wrapper --gradle-version 8.7 --distribution-type bin -p android
           chmod +x android/gradlew
-          ./android/gradlew -p android assembleDebug --no-daemon --stacktrace
+          ./android/gradlew -p android assembleDebug --no-daemon 2>&1 | tee /tmp/gradle.log || {
+            echo "=== RESUMEN DE ERROR ==="
+            grep -E "FAILURE:|Execution failed|Caused by:|error:|> Task" /tmp/gradle.log | tail -n 30
+            exit 1
+          }
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
