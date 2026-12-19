@@ -27,15 +27,30 @@ jobs:
           cat << 'EOF' > android/settings.gradle
           rootProject.name = "CotaCero"
           include ':app'
+          dependencyResolutionManagement {
+            repositoriesMode.set(RepositoriesMode.PREFER_SETTINGS)
+            repositories {
+              google()
+              mavenCentral()
+            }
+          }
+          EOF
+
+          cat << 'EOF' > android/gradle.properties
+          android.useAndroidX=true
+          android.nonTransitiveRClass=true
+          org.gradle.jvmargs=-Xmx2g
           EOF
 
           cat << 'EOF' > android/build.gradle
           buildscript {
-            repositories { google(); mavenCentral() }
-            dependencies { classpath 'com.android.tools.build:gradle:8.5.2' }
-          }
-          allprojects {
-            repositories { google(); mavenCentral() }
+            repositories {
+              google()
+              mavenCentral()
+            }
+            dependencies {
+              classpath 'com.android.tools.build:gradle:8.5.2'
+            }
           }
           EOF
 
@@ -54,7 +69,9 @@ jobs:
               versionName "5.0"
             }
             buildTypes {
-              release { minifyEnabled false }
+              release {
+                minifyEnabled false
+              }
             }
           }
           dependencies {
@@ -129,7 +146,7 @@ jobs:
         run: |
           gradle wrapper --gradle-version 8.7 --distribution-type bin -p android
           chmod +x android/gradlew
-          ./android/gradlew -p android assembleDebug --no-daemon
+          ./android/gradlew -p android assembleDebug --no-daemon --stacktrace
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
