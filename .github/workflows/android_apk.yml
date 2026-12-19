@@ -17,16 +17,18 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
 
       - name: Generate Android WebView project
         run: |
           mkdir -p android/app/src/main/assets android/app/src/main/java/com/cotacero/game
+
           cat << 'EOF' > android/settings.gradle
           rootProject.name = "CotaCero"
           include ':app'
           EOF
+
           cat << 'EOF' > android/build.gradle
           buildscript {
             repositories { google(); mavenCentral() }
@@ -36,6 +38,7 @@ jobs:
             repositories { google(); mavenCentral() }
           }
           EOF
+
           cat << 'EOF' > android/app/build.gradle
           plugins {
             id 'com.android.application'
@@ -50,11 +53,15 @@ jobs:
               versionCode 1
               versionName "5.0"
             }
+            buildTypes {
+              release { minifyEnabled false }
+            }
           }
           dependencies {
             implementation 'androidx.appcompat:appcompat:1.7.0'
           }
           EOF
+
           cat << 'EOF' > android/app/src/main/AndroidManifest.xml
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
             <uses-permission android:name="android.permission.INTERNET" />
@@ -75,6 +82,7 @@ jobs:
             </application>
           </manifest>
           EOF
+
           cat << 'EOF' > android/app/src/main/java/com/cotacero/game/MainActivity.java
           package com.cotacero.game;
           import android.os.Bundle;
@@ -112,8 +120,10 @@ jobs:
             }
           }
           EOF
+
           cp index.html android/app/src/main/assets/index.html
-          echo "sdk.dir=$ANDROID_SDK_ROOT" > android/local.properties
+          SDK_DIR="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          echo "sdk.dir=$SDK_DIR" > android/local.properties
 
       - name: Bootstrap Gradle Wrapper & Build Debug APK
         run: |
