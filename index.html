@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>COTA CERO — 50 Capítulos</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden; background: #1d4ed8;
+      touch-action: none; user-select: none; -webkit-user-select: none; font-family: monospace;
+    }
+    canvas { display: block; width: 100vw; height: 100vh; }
+    :root { --ctrl-border: #ffffff; --ctrl-text: #ffffff; --ctrl-glow: rgba(255, 255, 255, 0.28); }
+    .menu-toggle {
+      position: fixed; top: 10px; right: 12px; z-index: 30; width: 44px; height: 44px;
+      background: transparent; border: 2px solid var(--ctrl-border); color: var(--ctrl-text);
+      font-size: 20px; font-weight: bold; display: flex; align-items: center; justify-content: center; cursor: pointer;
+    }
+    body.menu .menu-toggle { display: none; }
+    .drawer {
+      position: fixed; top: 60px; right: 12px; z-index: 35; width: 246px;
+      background: rgba(5, 11, 24, 0.96); border: 2px solid var(--ctrl-border); color: #e0f2fe;
+      padding: 12px; display: none; flex-direction: column; gap: 8px;
+    }
+    body.drawer-open .drawer { display: flex; }
+    .drawer-info { font-size: 12px; color: #bae6fd; border-bottom: 1px solid rgba(255,255,255,0.22); padding-bottom: 6px; }
+    .drawer button { height: 36px; background: rgba(13,31,58,0.9); border: 2px solid var(--ctrl-border); color: #f8fafc; font-family: monospace; font-weight: bold; font-size: 12px; cursor: pointer; }
+    .drawer button.active { background: rgba(2,132,199,0.85); }
+    .mic-secret {
+      position: fixed; top: 10px; left: 12px; z-index: 40; width: 50px; height: 50px; border-radius: 50%;
+      background: transparent; border: 2px solid var(--ctrl-border); color: var(--ctrl-text);
+      font-size: 20px; display: none; align-items: center; justify-content: center; cursor: pointer;
+    }
+    .mic-secret.show { display: flex; }
+    .mic-secret.listening { box-shadow: 0 0 0 5px var(--ctrl-glow); }
+    .controls-float {
+      position: fixed; left: 0; right: 0; bottom: 22px; z-index: 20;
+      display: flex; align-items: center; justify-content: space-between; padding: 0 22px; pointer-events: none;
+    }
+    body.menu .controls-float { display: none; }
+    .pad { display: flex; gap: 14px; pointer-events: auto; }
+    .ctrl {
+      width: 82px; height: 54px; background: transparent; border: 2.5px solid var(--ctrl-border);
+      color: var(--ctrl-text); font-size: 20px; font-weight: bold; display: flex; align-items: center; justify-content: center;
+      cursor: pointer; touch-action: none; pointer-events: auto;
+    }
+    .ctrl.active { background: var(--ctrl-glow); box-shadow: 0 0 14px var(--ctrl-glow); }
+    .ctrl.jump { width: 112px; font-size: 14px; letter-spacing: 0.06em; }
+    .start-screen {
+      position: fixed; inset: 0; z-index: 25; display: flex; align-items: center; justify-content: center; padding: 16px;
+      background: radial-gradient(circle at top, #132d5e, #060b16 72%);
+    }
+    body:not(.menu) .start-screen { display: none; }
+    .start-card { width: 100%; max-width: 560px; background: rgba(7,15,30,0.95); border: 2px solid #38bdf8; padding: 18px; display: grid; gap: 12px; color: #e0f2fe; }
+    .start-head { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px; }
+    .start-head h1 { font-size: 22px; letter-spacing: 0.14em; color: #7dd3fc; }
+    .level-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; max-height: 52vh; overflow-y: auto; padding-right: 2px; }
+    .lvl-btn { height: 40px; background: #0d1d38; border: 2px solid #38bdf8; color: #f8fafc; font-family: monospace; font-weight: bold; font-size: 12px; cursor: pointer; }
+    .lvl-btn.cleared { border-color: #4ade80; color: #bbf7d0; }
+    .lvl-btn.locked { background: #090e18; border-color: #334155; color: #64748b; cursor: not-allowed; }
+    .start-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: space-between; }
+    .start-actions button { height: 36px; padding: 0 12px; background: #0d1f3a; border: 2px solid #38bdf8; color: #f8fafc; font-family: monospace; font-weight: bold; cursor: pointer; }
+  </style>
+</head>
+<body class="menu">
+  <canvas id="c"></canvas>
+  <button class="mic-secret" id="micSecretBtn" aria-label="Mic">🎤</button>
+  <button class="menu-toggle" id="menuToggle" title="Menú">☰</button>
+  <div class="drawer" id="drawer">
+    <div class="drawer-info" id="drawerInfo">CAP 1/50 · NV 1</div>
+    <button id="pauseBtn">PAUSAR</button>
+    <button id="restartBtn">REINICIAR</button>
+    <button id="recBtn">GRABAR WEBM</button>
+    <button id="goMenuBtn">PANTALLA INICIO</button>
+    <button id="closeDrawerBtn">LIMPIAR / OCULTAR</button>
+  </div>
+  <div class="start-screen" id="startScreen">
+    <div class="start-card">
+      <div class="start-head"><h1>COTA CERO</h1><span>5 BLOQUES · 50 CAPÍTULOS</span></div>
+      <div class="level-grid" id="levelGrid"></div>
+      <div class="start-actions">
+        <button id="playContinueBtn">CONTINUAR</button>
+        <button id="resetSaveBtn">BORRAR PROGRESO</button>
+      </div>
+    </div>
+  </div>
+  <div class="controls-float">
+    <div class="pad">
+      <div class="ctrl" id="btnLeft">◀</div>
+      <div class="ctrl" id="btnRight">▶</div>
+    </div>
+    <div class="ctrl jump" id="btnJump">▲ SALTAR</div>
+  </div>
+
+  <script>
+    const TOTAL_CHAPTERS = 50;
+    const CALIBRATION = { x: 0.0054, y: 0.0143, w: 0.9839, h: 0.9571 };
+
+    const BASE_THEMES = [
+      { room: '#1d4ed8', shade: '#173ca6', wall: '#060e1c', hazard: '#fb7185', door: '#67e8f9', hero: '#f8fafc', visor: '#0f172a', btn: '#ffffff', glow: 'rgba(255,255,255,0.28)' },
+      { room: '#0f766e', shade: '#115e59', wall: '#051216', hazard: '#fbbf24', door: '#a7f3d0', hero: '#f0fdfa', visor: '#042f2e', btn: '#a7f3d0', glow: 'rgba(167,243,208,0.28)' },
+      { room: '#5b21b6', shade: '#4c1d95', wall: '#0d0719', hazard: '#38bdf8', door: '#f5d0fe', hero: '#faf5ff', visor: '#2e1065', btn: '#f5d0fe', glow: 'rgba(245,208,254,0.28)' },
+      { room: '#9f1239', shade: '#881337', wall: '#12070c', hazard: '#fde047', door: '#fecdd3', hero: '#fff1f2', visor: '#4c0519', btn: '#fecdd3', glow: 'rgba(254,205,211,0.28)' },
+      { room: '#15803d', shade: '#166534', wall: '#061109', hazard: '#f97316', door: '#bbf7d0', hero: '#f0fdf4', visor: '#052e16', btn: '#bbf7d0', glow: 'rgba(187,247,208,0.28)' },
+      { room: '#3730a3', shade: '#312e81', wall: '#090a16', hazard: '#fb7185', door: '#c7d2fe', hero: '#eef2ff', visor: '#1e1b4b', btn: '#c7d2fe', glow: 'rgba(199,210,254,0.28)' },
+      { room: '#0369a1', shade: '#075985', wall: '#040f16', hazard: '#facc15', door: '#bae6fd', hero: '#f0f9ff', visor: '#082f49', btn: '#bae6fd', glow: 'rgba(186,230,253,0.28)' },
+      { room: '#9a3412', shade: '#7c2d12', wall: '#0f0905', hazard: '#22d3ee', door: '#fed7aa', hero: '#fff7ed', visor: '#431407', btn: '#fed7aa', glow: 'rgba(254,215,170,0.28)' },
+      { room: '#334155', shade: '#1e293b', wall: '#090b0f', hazard: '#f43f5e', door: '#e2e8f0', hero: '#f8fafc', visor: '#0f172a', btn: '#e2e8f0', glow: 'rgba(226,232,240,0.28)' },
+      { room: '#111827', shade: '#0b101b', wall: '#020305', hazard: '#e11d48', door: '#94a3b8', hero: '#e2e8f0', visor: '#020617', btn: '#f8fafc', glow: 'rgba(248,250,252,0.28)' }
+    ];
+    const THEMES = Array.from({ length: TOTAL_CHAPTERS }, (_, i) => BASE_THEMES[i % BASE_THEMES.length]);
+
+    function seeded(n) {
+      let x = (n * 2654435761) >>> 0;
+      return () => { x = (x * 1664525 + 1013904223) >>> 0; return x / 4294967296; };
+    }
+
+    const CHAPTERS = Array.from({ length: TOTAL_CHAPTERS }, (_, i) => {
+      const cap = i + 1;
+      const diff = i / (TOTAL_CHAPTERS - 1);
+      const rnd = seeded(7000 + cap * 97);
+      const roomW = 2200 + i * 115;
+      const roomH = 360;
+      const spikes = [];
+      const count = 7 + Math.min(18, Math.floor(i * 0.42));
+      for (let s = 0; s < count; s++) {
+        const x = 440 + ((roomW - 780) / count) * s + (rnd() - 0.5) * 65;
+        spikes.push({
+          x,
+          w: Math.max(28, 42 - Math.floor(diff * 10)),
+          h: 30 + Math.min(18, Math.floor(diff * 18)),
+          moving: cap >= 2 && s % 2 === 1,
+          popTroll: cap >= 3 && s % 3 === 0,
+          popped: 0,
+          baseX: x,
+          amp: 32 + diff * 55,
+          speed: 1.5 + diff * 2.4,
+          phase: s * 1.25
+        });
+      }
+      const blocks = [];
+      const bCount = Math.min(10, 2 + Math.floor(diff * 8));
+      for (let b = 0; b < bCount; b++) {
+        const bx = 500 + ((roomW - 860) / bCount) * b;
+        blocks.push({
+          x: bx,
+          y: roomH - 96 - (b % 3) * 46,
+          w: Math.max(54, 84 - Math.floor(diff * 24)),
+          h: 18,
+          vx: cap >= 4 && b % 2 === 0 ? (90 + diff * 120) * (b % 4 === 0 ? 1 : -1) : 0,
+          minX: Math.max(260, bx - 140),
+          maxX: Math.min(roomW - 240, bx + 140),
+          crumble: cap >= 6 && b % 3 === 1,
+          brokenTimer: 0
+        });
+      }
+      const doorMoving = cap >= 4 && cap % 2 === 0;
+      const fakeDoors = cap >= 3 ? [
+        { x: Math.round(roomW * 0.44), y: roomH - 78, w: 54, h: 78, triggered: false },
+        { x: Math.round(roomW * 0.74), y: roomH - 78, w: 54, h: 78, triggered: false }
+      ] : [];
+      return {
+        cap, roomW, roomH, spikes, blocks, fakeDoors,
+        doorMoving, doorBaseX: roomW - 140, doorX: roomW - 140, doorW: 54, doorH: 80
+      };
+    });
+
+    const SAVE_UNLOCKED = 'cota_cero_unlocked_50_v1';
+    const SAVE_CLEARED = 'cota_cero_cleared_50_v1';
+    const SAVE_CREATOR = 'cota_cero_creator_50_v1';
+
+    const canvas = document.getElementById('c');
+    const ctx = canvas.getContext('2d');
+    const drawerInfo = document.getElementById('drawerInfo');
+    const levelGrid = document.getElementById('levelGrid');
+    const micBtn = document.getElementById('micSecretBtn');
+
+    let unlocked = Math.max(1, Math.min(TOTAL_CHAPTERS, Number(localStorage.getItem(SAVE_UNLOCKED) || 1)));
+    let cleared = new Set(JSON.parse(localStorage.getItem(SAVE_CLEARED) || '[]'));
+    let creatorMode = localStorage.getItem(SAVE_CREATOR) === '1';
+
+    let capIdx = 0, paused = false, deadTimer = 0, openingDoor = false, doorProgress = 0;
+    let time = 0, camX = 0, camPull = 0, stepBob = 0, particles = [];
+
+    const hero = { x: 260, y: 0, w: 22, h: 34, vx: 0, vy: 0, grounded: false, facing: 1, walkPhase: 0 };
+    const keys = { left: false, right: false, jumpHeld: false };
+    let jumpBuffer = 0, coyoteTimer = 0;
+
+    const SECRET_SEQ = ['U', 'U', 'L', 'R', 'L', 'R'];
+    let seqBuf = [], codeState = 0, micTimer = 0, airJumpCount = 0, recognition = null;
+
+    function stopRecognition() {
+      micBtn.classList.remove('listening');
+      if (recognition) { try { recognition.stop(); } catch (_) {} recognition = null; }
+    }
+    function resetSecretFlow() {
+      codeState = 0; micTimer = 0; airJumpCount = 0;
+      stopRecognition();
+      micBtn.classList.remove('show');
+    }
+    function startListeningWindow() {
+      micTimer = 30.0; stopRecognition(); micBtn.classList.add('listening');
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (SR) {
+        try {
+          recognition = new SR();
+          recognition.lang = 'es-ES'; recognition.interimResults = false; recognition.continuous = true;
+          recognition.onresult = (ev) => {
+            const last = (ev.results[ev.results.length - 1]?.[0]?.transcript || '').toLowerCase();
+            if (last.includes('estar') || last.includes('star')) onSecretWordEstar();
+          };
+          recognition.start();
+        } catch (_) {}
+      }
+    }
+    function onSecretWordEstar() {
+      if (codeState === 2) { codeState = 3; airJumpCount = 0; stopRecognition(); }
+      else if (codeState === 4) { codeState = 5; stopRecognition(); }
+      else if (codeState === 6) {
+        creatorMode = true; unlocked = TOTAL_CHAPTERS;
+        cleared = new Set(Array.from({ length: TOTAL_CHAPTERS }, (_, i) => i));
+        localStorage.setItem(SAVE_UNLOCKED, String(unlocked));
+        localStorage.setItem(SAVE_CLEARED, JSON.stringify([...cleared]));
+        localStorage.setItem(SAVE_CREATOR, '1');
+        resetSecretFlow(); renderLevelGrid(); updateDrawerInfo();
+      }
+    }
+    micBtn.onclick = () => {
+      if (codeState === 1) { codeState = 2; startListeningWindow(); }
+      else if (codeState === 5) { codeState = 6; startListeningWindow(); }
+    };
+    function pushSecretMove(dir) {
+      seqBuf.push(dir);
+      if (seqBuf.length > SECRET_SEQ.length) seqBuf.shift();
+      if (seqBuf.join(',') === SECRET_SEQ.join(',')) {
+        seqBuf = []; codeState = 1; airJumpCount = 0; stopRecognition(); micBtn.classList.add('show');
+      }
+    }
+    function registerJumpSecret() {
+      pushSecretMove('U');
+      if (codeState === 3 && ++airJumpCount >= 2) { codeState = 4; startListeningWindow(); }
+    }
+
+    const btnPointers = { left: new Set(), right: new Set(), jump: new Set() };
+    function syncBtnVisual(el, set) { el.classList.toggle('active', set.size > 0); }
+    function setupMultiTouchButton(el, key, isJump = false) {
+      const set = btnPointers[key];
+      el.addEventListener('pointerdown', (e) => {
+        e.preventDefault(); el.setPointerCapture?.(e.pointerId); set.add(e.pointerId); syncBtnVisual(el, set);
+        if (key === 'left') pushSecretMove('L');
+        if (key === 'right') pushSecretMove('R');
+        if (isJump) { jumpBuffer = 0.14; registerJumpSecret(); }
+      });
+      const release = (e) => { if (set.has(e.pointerId)) { set.delete(e.pointerId); syncBtnVisual(el, set); } };
+      el.addEventListener('pointerup', release); el.addEventListener('pointercancel', release); el.addEventListener('lostpointercapture', release);
+    }
+    setupMultiTouchButton(document.getElementById('btnLeft'), 'left', false);
+    setupMultiTouchButton(document.getElementById('btnRight'), 'right', false);
+    setupMultiTouchButton(document.getElementById('btnJump'), 'jump', true);
+
+    function applyThemeColors(theme) {
+      document.body.style.background = theme.room;
+      document.documentElement.style.setProperty('--ctrl-border', theme.btn);
+      document.documentElement.style.setProperty('--ctrl-text', theme.btn);
+      document.documentElement.style.setProperty('--ctrl-glow', theme.glow);
+    }
+    function updateDrawerInfo() {
+      const block = Math.floor(capIdx / 10) + 1;
+      drawerInfo.textContent = `CAP ${capIdx + 1}/${TOTAL_CHAPTERS} · B${block}${creatorMode ? ' · CREADOR' : ''}`;
+    }
+    function renderLevelGrid() {
+      levelGrid.innerHTML = '';
+      for (let i = 0; i < TOTAL_CHAPTERS; i++) {
+        const btn = document.createElement('button');
+        const isUnlocked = i < unlocked || creatorMode, isCleared = cleared.has(i);
+        btn.className = 'lvl-btn' + (!isUnlocked ? ' locked' : isCleared ? ' cleared' : '');
+        btn.textContent = !isUnlocked ? `🔒 ${i + 1}` : (isCleared ? `✓ ${i + 1}` : `${i + 1}`);
+        btn.disabled = !isUnlocked;
+        btn.onclick = () => { document.body.classList.remove('menu', 'drawer-open'); loadChapter(i); };
+        levelGrid.appendChild(btn);
+      }
+    }
+    function resize() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+
+    function loadChapter(idx) {
+      capIdx = Math.max(0, Math.min(TOTAL_CHAPTERS - 1, idx));
+      const ch = CHAPTERS[capIdx];
+      hero.x = 260; hero.y = ch.roomH - hero.h; hero.vx = 0; hero.vy = 0; hero.grounded = true;
+      deadTimer = 0; openingDoor = false; doorProgress = ch.doorMoving ? 0.65 : 0;
+      ch.doorX = ch.doorBaseX; particles = [];
+      for (const sp of ch.spikes) sp.popped = 0;
+      for (const bl of ch.blocks) bl.brokenTimer = 0;
+      for (const fd of ch.fakeDoors) fd.triggered = false;
+      coyoteTimer = 0.1; jumpBuffer = 0; camPull = 0; stepBob = 0;
+      camX = hero.x - canvas.width * 0.5;
+      applyThemeColors(THEMES[capIdx]); updateDrawerInfo();
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'ArrowLeft' || e.code === 'KeyA') { if (!keys.left) pushSecretMove('L'); keys.left = true; }
+      if (e.code === 'ArrowRight' || e.code === 'KeyD') { if (!keys.right) pushSecretMove('R'); keys.right = true; }
+      if (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'Space') {
+        if (!keys.jumpHeld) { jumpBuffer = 0.14; registerJumpSecret(); }
+        keys.jumpHeld = true;
+      }
+      if (e.code === 'KeyR') loadChapter(capIdx);
+      if (e.code === 'KeyP') paused = !paused;
+    });
+    window.addEventListener('keyup', (e) => {
+      if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = false;
+      if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = false;
+      if (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'Space') keys.jumpHeld = false;
+    });
+
+    document.getElementById('menuToggle').onclick = () => document.body.classList.toggle('drawer-open');
+    document.getElementById('closeDrawerBtn').onclick = () => document.body.classList.remove('drawer-open');
+    document.getElementById('goMenuBtn').onclick = () => { document.body.classList.remove('drawer-open'); renderLevelGrid(); document.body.classList.add('menu'); };
+    document.getElementById('pauseBtn').onclick = (e) => { paused = !paused; e.currentTarget.classList.toggle('active', paused); };
+    document.getElementById('restartBtn').onclick = () => { document.body.classList.remove('drawer-open'); loadChapter(capIdx); };
+    document.getElementById('playContinueBtn').onclick = () => { document.body.classList.remove('menu', 'drawer-open'); loadChapter(unlocked - 1); };
+    document.getElementById('resetSaveBtn').onclick = () => {
+      unlocked = 1; cleared.clear(); creatorMode = false;
+      localStorage.setItem(SAVE_UNLOCKED, '1'); localStorage.setItem(SAVE_CLEARED, '[]'); localStorage.setItem(SAVE_CREATOR, '0');
+      renderLevelGrid();
+    };
+
+    let recorder = null, chunks = [];
+    const recBtn = document.getElementById('recBtn');
+    recBtn.onclick = () => {
+      if (recorder && recorder.state === 'recording') { recorder.stop(); return; }
+      const stream = canvas.captureStream(30);
+      const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp9') ? 'video/webm;codecs=vp9' : 'video/webm';
+      chunks = []; recorder = new MediaRecorder(stream, { mimeType: mime });
+      recorder.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
+      recorder.onstop = () => {
+        const blob = new Blob(chunks, { type: mime }), url = URL.createObjectURL(blob), a = document.createElement('a');
+        a.href = url; a.download = `cota-cero-cap-${capIdx + 1}.webm`; a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+        recBtn.textContent = 'GRABAR WEBM'; recBtn.classList.remove('active');
+      };
+      recorder.start(); recBtn.textContent = 'DETENER GRABACIÓN'; recBtn.classList.add('active');
+    };
+
+    function spawnBurst(x, y, color, n = 16) {
+      for (let i = 0; i < n; i++) {
+        const a = (Math.PI * 2 * i) / n + Math.random() * 0.5, sp = 70 + Math.random() * 190;
+        particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.45, color });
+      }
+    }
+    function rectsOverlap(a, b) { return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y; }
+
+    function update(dt) {
+      if (codeState === 2 || codeState === 4 || codeState === 6) { if ((micTimer -= dt) <= 0) resetSecretFlow(); }
+      if (paused || document.body.classList.contains('menu')) return;
+      time += dt;
+      const ch = CHAPTERS[capIdx];
+      particles = particles.filter(p => (p.x += p.vx * dt, p.y += p.vy * dt, (p.life -= dt) > 0));
+      for (const sp of ch.spikes) {
+        if (sp.moving) sp.x = sp.baseX + Math.sin(time * sp.speed + sp.phase) * sp.amp;
+        if (sp.popTroll && Math.abs(hero.x - sp.x) < 130) sp.popped = Math.min(1, sp.popped + dt * 6);
+      }
+      for (const bl of ch.blocks) {
+        if (bl.vx !== 0) { bl.x += bl.vx * dt; if (bl.x < bl.minX) { bl.x = bl.minX; bl.vx *= -1; } if (bl.x > bl.maxX) { bl.x = bl.maxX; bl.vx *= -1; } }
+        if (bl.brokenTimer > 0) bl.brokenTimer = Math.max(0, bl.brokenTimer - dt);
+      }
+      if (ch.doorMoving && !openingDoor) ch.doorX = ch.doorBaseX - 58 + Math.sin(time * 3.8) * 58;
+      if (deadTimer > 0) { if ((deadTimer -= dt) <= 0) loadChapter(capIdx); return; }
+      if (openingDoor) {
+        doorProgress = Math.min(1, doorProgress + dt * 1.9);
+        hero.x += (ch.doorX + 10 - hero.x) * Math.min(1, dt * 8);
+        if (doorProgress >= 1) {
+          cleared.add(capIdx); localStorage.setItem(SAVE_CLEARED, JSON.stringify([...cleared]));
+          if (capIdx + 1 >= unlocked && capIdx + 1 < TOTAL_CHAPTERS) { unlocked = capIdx + 2; localStorage.setItem(SAVE_UNLOCKED, String(unlocked)); }
+          if (capIdx + 1 < TOTAL_CHAPTERS) loadChapter(capIdx + 1); else { renderLevelGrid(); document.body.classList.add('menu'); }
+        }
+        return;
+      }
+      const moveLeft = keys.left || btnPointers.left.size > 0, moveRight = keys.right || btnPointers.right.size > 0;
+      const accel = 2600, maxSpeed = 340;
+      if (moveLeft && !moveRight) { hero.vx -= accel * dt; hero.facing = -1; }
+      else if (moveRight && !moveLeft) { hero.vx += accel * dt; hero.facing = 1; }
+      else { hero.vx *= Math.pow(0.0008, dt); }
+      hero.vx = Math.max(-maxSpeed, Math.min(maxSpeed, hero.vx));
+      if (jumpBuffer > 0) jumpBuffer -= dt;
+      if (hero.grounded) coyoteTimer = 0.1; else if (coyoteTimer > 0) coyoteTimer -= dt;
+      if (jumpBuffer > 0 && coyoteTimer > 0) { hero.vy = -590; hero.grounded = false; coyoteTimer = 0; jumpBuffer = 0; }
+      hero.vy += 1480 * dt;
+      hero.x = Math.max(24, Math.min(ch.roomW - hero.w - 24, hero.x + hero.vx * dt));
+      const prevY = hero.y; hero.y += hero.vy * dt; hero.grounded = false;
+      if (hero.y + hero.h >= ch.roomH) { hero.y = ch.roomH - hero.h; hero.vy = 0; hero.grounded = true; }
+      if (hero.y < 12) { hero.y = 12; hero.vy = 0; }
+      for (const bl of ch.blocks) {
+        if (bl.brokenTimer <= 0 && prevY + hero.h <= bl.y + 8 && hero.y + hero.h >= bl.y && hero.x + hero.w > bl.x && hero.x < bl.x + bl.w && hero.vy >= 0) {
+          hero.y = bl.y - hero.h; hero.vy = 0; hero.grounded = true; if (bl.crumble) bl.brokenTimer = 1.4;
+        }
+      }
+      if (hero.grounded && Math.abs(hero.vx) > 25) { hero.walkPhase += dt * Math.abs(hero.vx) * 0.055; stepBob = Math.sin(hero.walkPhase * 2) * 2.2; }
+      else { hero.walkPhase = 0; stepBob *= Math.pow(0.01, dt); }
+      if (!creatorMode) {
+        for (const fd of ch.fakeDoors) {
+          if (!fd.triggered && rectsOverlap(hero, fd)) { fd.triggered = true; spawnBurst(fd.x + 26, fd.y + 40, '#f43f5e', 18); deadTimer = 0.45; return; }
+        }
+        for (const sp of ch.spikes) {
+          const curH = sp.popTroll ? sp.h * (0.25 + sp.popped * 0.75) : sp.h;
+          if (rectsOverlap(hero, { x: sp.x + 6, y: ch.roomH - curH + 5, w: sp.w - 12, h: curH - 5 })) {
+            spawnBurst(hero.x + 11, hero.y + 18, THEMES[capIdx].hazard, 20); deadTimer = 0.45; return;
+          }
+        }
+      }
+      if (rectsOverlap(hero, { x: ch.doorX, y: ch.roomH - ch.doorH, w: ch.doorW, h: ch.doorH })) {
+        openingDoor = true; hero.vx = 0; spawnBurst(ch.doorX + 26, ch.roomH - 42, THEMES[capIdx].door, 14); return;
+      }
+      camPull += ((hero.vx / maxSpeed) * 58 - camPull) * Math.min(1, dt * 7.5);
+      camX += (hero.x + hero.w * 0.5 + camPull - camX) * Math.min(1, dt * 11);
+    }
+
+    function drawHero(x, y, theme) {
+      const cx = x + hero.w * 0.5, swing = Math.sin(hero.walkPhase) * 6, reach = openingDoor ? hero.facing * 8 : 0;
+      const color = deadTimer > 0 ? '#ef4444' : theme.hero;
+      ctx.save(); ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = 3; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(cx, y + 3); ctx.lineTo(cx + hero.facing * 4, y - 4); ctx.stroke();
+      ctx.beginPath(); ctx.arc(cx, y + 8, 6.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = theme.visor; ctx.fillRect(cx + (hero.facing > 0 ? 1 : -5), y + 6, 4, 3);
+      ctx.beginPath(); ctx.moveTo(cx, y + 14); ctx.lineTo(cx, y + 25); ctx.moveTo(cx, y + 17); ctx.lineTo(cx - swing * 0.8, y + 23);
+      ctx.moveTo(cx, y + 17); ctx.lineTo(cx + swing * 0.8 + reach, y + 22 - (openingDoor ? 4 : 0)); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(cx, y + 25); ctx.lineTo(cx - swing, y + hero.h); ctx.moveTo(cx, y + 25); ctx.lineTo(cx + swing, y + hero.h); ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawDoor(ch, theme) {
+      const x = ch.doorX, y = ch.roomH - ch.doorH, openAmt = openingDoor ? doorProgress : (ch.doorMoving ? 0.55 : 0);
+      ctx.fillStyle = openAmt > 0.05 ? theme.door : '#0f172a'; ctx.fillRect(x + 6, y + 8, ch.doorW - 12, ch.doorH - 8);
+      ctx.strokeStyle = theme.wall; ctx.lineWidth = 4; ctx.strokeRect(x, y, ch.doorW, ch.doorH);
+      ctx.fillStyle = theme.wall; ctx.fillRect(x + 6, y + 8, Math.max(5, (ch.doorW - 12) * (1 - openAmt * 0.85)), ch.doorH - 8);
+    }
+
+    function draw() {
+      const w = canvas.width, h = canvas.height, theme = THEMES[capIdx], ch = CHAPTERS[capIdx];
+      ctx.fillStyle = theme.room; ctx.fillRect(0, 0, w, h);
+      const frameX = Math.round(w * CALIBRATION.x), frameY = Math.round(h * CALIBRATION.y);
+      const frameW = Math.round(w * CALIBRATION.w), frameH = Math.round(h * CALIBRATION.h), scale = frameH / ch.roomH;
+      const worldOffsetX = frameX + frameW * 0.5 - (hero.w * 0.5) * scale - camX * scale;
+      ctx.save(); ctx.beginPath(); ctx.rect(frameX, frameY, frameW, frameH); ctx.clip();
+      ctx.translate(worldOffsetX, frameY + stepBob * scale); ctx.scale(scale, scale);
+      ctx.fillStyle = theme.shade; ctx.fillRect(camX - frameW, 0, frameW * 2, 20);
+      ctx.strokeStyle = 'rgba(255,255,255,0.08)'; ctx.lineWidth = 1.5;
+      for (let gx = Math.floor((camX - frameW) / 140) * 140; gx < camX + frameW; gx += 140) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, ch.roomH); ctx.stroke(); }
+      ctx.fillStyle = theme.wall; ctx.fillRect(-24, 0, 24, ch.roomH); ctx.fillRect(ch.roomW, 0, 24, ch.roomH);
+      for (const bl of ch.blocks) { if (bl.brokenTimer <= 0) { ctx.fillStyle = bl.crumble ? '#0f172a' : theme.wall; ctx.fillRect(bl.x, bl.y, bl.w, bl.h); } }
+      for (const fd of ch.fakeDoors) { if (!fd.triggered) { ctx.fillStyle = theme.wall; ctx.fillRect(fd.x, fd.y, fd.w, fd.h); ctx.fillStyle = '#475569'; ctx.fillRect(fd.x + 8, fd.y + 10, fd.w - 16, fd.h - 10); } }
+      drawDoor(ch, theme);
+      for (const sp of ch.spikes) {
+        const curH = sp.popTroll ? sp.h * (0.25 + sp.popped * 0.75) : sp.h;
+        ctx.fillStyle = theme.hazard; ctx.beginPath(); ctx.moveTo(sp.x, ch.roomH); ctx.lineTo(sp.x + sp.w * 0.5, ch.roomH - curH); ctx.lineTo(sp.x + sp.w, ch.roomH); ctx.closePath(); ctx.fill();
+      }
+      drawHero(Math.round(hero.x), Math.round(hero.y), theme);
+      for (const p of particles) { ctx.globalAlpha = Math.max(0, p.life * 2.2); ctx.fillStyle = p.color; ctx.fillRect(p.x, p.y, 5, 5); }
+      ctx.globalAlpha = 1; ctx.restore();
+    }
+
+    let last = performance.now();
+    function loop(now) {
+      const dt = Math.min(0.05, (now - last) / 1000); last = now;
+      update(dt); draw(); requestAnimationFrame(loop);
+    }
+    renderLevelGrid(); resize(); loadChapter(0);
+    window.addEventListener('resize', resize); requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
